@@ -1,0 +1,4 @@
+ios/Resources/web/
+ios/.theos/
+ios/packages/
+dist/

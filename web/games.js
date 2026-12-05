@@ -179,8 +179,14 @@ const Q = {
       const y = px / 2 + (m.actualBoundingBoxAscent - hgt / 2);
       g.fillStyle = '#EDE7FF'; g.fillText(L[0], px / 2, y);
       g.setLineDash([10, 14]); g.lineWidth = 5; g.strokeStyle = '#B9A8F0'; g.strokeText(L[0], px / 2, y);
-      const d = g.getImageData(0, 0, px, px).data; mask = new Uint8Array(px * px / 64);
-      for (let yy = 0; yy < px; yy += 8) for (let xx = 0; xx < px; xx += 8) if (d[(yy * px + xx) * 4 + 3] > 40) { mask[(yy / 8) * (px / 8) + xx / 8] = 1; total++; }
+      // قناع موسّع: الرسم القريب من الحرف يُحسب صحيح (الطفل يرسم تقريبياً)
+      const d = g.getImageData(0, 0, px, px).data, n = px / 8; mask = new Uint8Array(n * n); const core = [];
+      for (let yy = 0; yy < n; yy++) for (let xx = 0; xx < n; xx++) if (d[(yy * 8 * px + xx * 8) * 4 + 3] > 40) core.push(yy * n + xx);
+      total = core.length; const R = 6;
+      core.forEach(i => { const cy = (i / n) | 0, cx = i % n;
+        for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const y2 = cy + dy, x2 = cx + dx;
+          if (y2 >= 0 && y2 < n && x2 >= 0 && x2 < n && mask[y2 * n + x2] !== 2) mask[y2 * n + x2] = 1; } });
+      core.forEach(i => mask[i] = 2);
     });
     let drawing = false, last = null, hue = rnd(360);
     const pos = e => { const r = ink.getBoundingClientRect(); return [(e.clientX - r.left) * 2, (e.clientY - r.top) * 2]; };
@@ -190,15 +196,19 @@ const Q = {
       k.strokeStyle = `hsl(${hue} 85% 60%)`; k.lineWidth = px * 0.075; k.lineCap = k.lineJoin = 'round';
       k.beginPath(); k.moveTo(last[0], last[1]); k.lineTo(p[0], p[1]); k.stroke(); last = p;
     };
+    let tries = 0;
     const check = manual => {
       if (!mask || !total) return;
-      const d = k.getImageData(0, 0, px, px).data; let hit = 0, ink1 = 0, out = 0;
-      for (let yy = 0; yy < px; yy += 8) for (let xx = 0; xx < px; xx += 8) {
-        const on = d[(yy * px + xx) * 4 + 3] > 40, m = mask[(yy / 8) * (px / 8) + xx / 8];
-        if (on) { ink1++; if (!m) out++; if (m) hit++; }
+      const d = k.getImageData(0, 0, px, px).data, n = px / 8; let hit = 0, inkN = 0, out = 0;
+      for (let yy = 0; yy < n; yy++) for (let xx = 0; xx < n; xx++) {
+        if (d[(yy * 8 * px + xx * 8) * 4 + 3] <= 40) continue;
+        const m = mask[yy * n + xx]; inkN++; if (!m) out++; if (m === 2) hit++;
       }
-      if (hit / total > 0.55 && (ink1 ? out / ink1 : 1) < 0.55) { ink.onpointerdown = null; drawing = false; wrap.classList.add('glow'); G.answer(true, null, 'tr:' + L[0]); }
-      else if (manual) { G.answer(false, null, 'tr:' + L[0]); k.clearRect(0, 0, px, px); }
+      const cov = hit / total, spill = inkN ? out / inkN : 1;
+      // تقريبي يكفي: يغطي ثلث الحرف تقريباً ومعظم رسمه حول الحرف
+      const good = manual ? (cov > 0.18 && spill < 0.8) || (++tries >= 2 && inkN > 20) : cov > 0.4 && spill < 0.6;
+      if (good) { ink.onpointerdown = null; drawing = false; wrap.classList.add('glow'); G.answer(true, null, 'tr:' + L[0]); }
+      else if (manual) { Voice.say(null, P.trace(L)); wiggle(wrap); }
     };
     ink.onpointerup = ink.onpointercancel = () => { drawing = false; check(false); };
     area.append(h('div', { class: 'row tbtns' },

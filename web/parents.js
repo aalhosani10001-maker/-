@@ -34,7 +34,7 @@ function parentsScreen() {
       h('div', { class: 'ph' }, '🎙️ سَجِّلْ بِصَوْتِك'),
       h('p', { class: 'hint' }, 'اِخْتِيَارِي: التَّطْبِيقُ فِيهِ صَوْتٌ طَبِيعِيّ. وَإِذَا سَجَّلْتَ بِصَوْتِكَ يَسْمَعُ الطِّفْلُ صَوْتَكَ بَدَلَه. اِضْغَطْ 🎙️ وَتَكَلَّم، ثُمَّ ⏹️ لِلحِفْظ. التَّسْجِيلُ يَبْقَى فِي الجِهَازِ فَقَط.'),
       groups.map(([title, rows]) => recGroup(title, rows))),
-    h('div', { class: 'card pcard' }, reset, h('p', { class: 'hint' }, 'أَبْجَد — الإِصْدَار 1.1')));
+    h('div', { class: 'card pcard' }, reset, h('p', { class: 'hint' }, 'أَبْجَد — الإِصْدَار 1.1.1')));
 }
 
 function recGroup(title, rows) {

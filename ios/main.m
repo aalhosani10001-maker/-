@@ -79,7 +79,6 @@ static NSString *FileKey(NSString *file) {
   self.web.opaque = NO; self.web.backgroundColor = self.view.backgroundColor;
   self.web.scrollView.bounces = NO;
   self.web.scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
-  if (@available(iOS 16.4, *)) self.web.inspectable = NO;
   [self.view addSubview:self.web];
   [self.web loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"abjad://app/index.html"]]];
   [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeDefault options:AVAudioSessionCategoryOptionMixWithOthers error:nil];

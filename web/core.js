@@ -14,7 +14,7 @@ const Native = { n: 0, cbs: {},
 };
 
 /* ---------- الحالة والحفظ ---------- */
-const S = Object.assign({ name: '', g: 'b', tts: true, stars: 0, garden: [], stats: {}, plays: 0 }, (() => {
+const S = Object.assign({ name: '', g: 'b', voice: 'f', tts: true, done: {}, stars: 0, garden: [], stats: {}, plays: 0 }, (() => {
   try { if (window.__STATE) return JSON.parse(window.__STATE); } catch (e) {}
   try { return JSON.parse(localStorage.getItem('abjad') || '{}'); } catch (e) { return {}; }
 })());
@@ -50,28 +50,47 @@ const Sfx = { ctx: null,
 
 /* ---------- النطق: تسجيل الأب أولاً ثم صوت الجهاز ---------- */
 const plain = s => s.replace(/[ً-ْٰ]/g, '');
-const Voice = { keys: new Set(), cur: null, arVoice: null, db: null,
+const Voice = { keys: new Set(), cur: null, src: null, arVoice: null, db: null, idx: {}, bufs: {},
   async init() {
+    fetch('voice/index.json').then(r => r.json()).then(j => this.idx = j).catch(() => {});
     if (isNative) { const k = await Native.call('list'); (k || []).forEach(x => this.keys.add(x)); }
     else { try { await this.openDb(); const all = await this.dbReq(s => s.getAllKeys()); (all || []).forEach(x => this.keys.add(x)); } catch (e) {} }
     const pick = () => {
       const vs = (window.speechSynthesis && speechSynthesis.getVoices() || []).filter(v => /^ar/i.test(v.lang));
-      this.arVoice = vs.find(v => /enhanced|premium/i.test(v.name)) || vs.find(v => /majed|maged|laila|tarik/i.test(v.name)) || vs[0] || null;
+      this.arVoice = vs.find(v => /enhanced|premium/i.test(v.name)) || vs[0] || null;
     };
     pick(); if (window.speechSynthesis) speechSynthesis.onvoiceschanged = pick;
   },
   stop() {
+    this.tok = (this.tok || 0) + 1;
     if (this.cur) { try { this.cur.pause(); } catch (e) {} this.cur = null; }
+    if (this.src) { try { this.src.stop(); } catch (e) {} this.src = null; }
     if (isNative) Native.call('stopPlay');
     if (window.speechSynthesis) speechSynthesis.cancel();
   },
-  // key = مفتاح التسجيل، text = النص المشكّل لصوت الجهاز
+  has(text) { return !!this.idx[text]; },
+  // صوت طبيعي جاهز (فاطمة أو حمدان)
+  async clip(text) {
+    const h = this.idx[text]; if (!h) return false;
+    const url = 'voice/' + (S.voice || 'f') + '/' + h + '.mp3', c = Sfx.ac(); if (!c) return false;
+    const tok = this.tok;
+    try {
+      let buf = this.bufs[url];
+      if (!buf) { const ab = await (await fetch(url)).arrayBuffer(); buf = this.bufs[url] = await new Promise((res, rej) => c.decodeAudioData(ab, res, rej)); }
+      if (tok !== this.tok) return true;
+      const s = c.createBufferSource(), g = c.createGain(); g.gain.value = 1.4;
+      s.buffer = buf; s.connect(g); g.connect(c.destination); s.start(); this.src = s;
+      return new Promise(res => { s.onended = () => res(true); });
+    } catch (e) { return false; }
+  },
+  // الأولوية: تسجيل الأهل ← الصوت الطبيعي ← صوت الجهاز
   async say(key, text) {
     this.stop();
     if (key && this.keys.has(key)) return this.play(key);
+    if (text && this.idx[text]) return this.clip(text);
     if (!S.tts || !window.speechSynthesis || !text) return;
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ar-SA'; u.rate = 0.8; u.pitch = 1.1; if (this.arVoice) u.voice = this.arVoice;
+    u.lang = 'ar-SA'; u.rate = 0.85; if (this.arVoice) u.voice = this.arVoice;
     speechSynthesis.speak(u);
   },
   async play(key) {
@@ -145,10 +164,10 @@ function mark(key, ok) {
 
 // فقاعة تشجيع + قصاصات ملونة
 function cheer(ok, quiet) {
-  const t = fill(pick((ok ? D.praise : D.retry)[S.g]));
+  const src = pick((ok ? D.praise : D.retry)[S.g]), t = fill(src);
   const b = h('div', { class: 'bubble ' + (ok ? 'good' : 'soft') }, t);
   document.body.append(b); setTimeout(() => b.remove(), 1700);
-  if (ok) { Sfx.ok(); confetti(); if (!quiet) setTimeout(() => Voice.say('p:' + plain(t), t), 350); }
+  if (ok) { Sfx.ok(); confetti(); const sp = spokenPraise(src); if (!quiet) setTimeout(() => Voice.say('p:' + plain(sp), sp), 350); }
   else { Sfx.no(); setTimeout(() => Voice.say('r:' + plain(t), t), 300); }
 }
 function confetti(big) {

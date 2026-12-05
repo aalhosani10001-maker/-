@@ -20,7 +20,7 @@ function parentsScreen() {
     ['الأَسْمَاء', () => D.names.map(n => [n[0], [[wk(n[0]), n[0]]]])],
     ['الأَرْقَام', () => D.numbers.map(n => [n[0] + '  ' + n[1], [[wk(n[1]), n[1]]]])],
     ['عَنَاوِين العَوَالِم', () => D.worlds.map(w => [w.t, [[wk(w.t), w.t]]])],
-    ['عِبَارَات التَّشْجِيع', () => [...D.praise[S.g].map(p => ['p:', fill(p)]), ...D.retry[S.g].map(p => ['r:', p])]
+    ['عِبَارَات التَّشْجِيع', () => [...D.praise[S.g].map(p => ['p:', spokenPraise(p)]), ...D.retry[S.g].map(p => ['r:', p])]
       .map(([k, t]) => [t, [[k + plain(t), t]]])],
   ];
 
@@ -28,12 +28,13 @@ function parentsScreen() {
     h('div', { class: 'card pcard' },
       h('label', null, 'اسْم الطِّفْل'), inp,
       h('label', null, 'وَلَد أَوْ بِنْت'), seg(S.g === 'b', '👦 وَلَد', '👧 بِنْت', v => S.g = v ? 'b' : 'g'),
-      h('label', null, 'إِذَا مَا فِي تَسْجِيل: يَنْطِقُ الجِهَاز؟'), seg(S.tts, 'نَعَم', 'لَا', v => S.tts = v)),
+      h('label', null, 'صَوْتُ التَّطْبِيق'), seg(S.voice !== 'm', '👩 فَاطِمَة', '👨 حَمْدَان', v => { S.voice = v ? 'f' : 'm'; Voice.bufs = {}; Voice.say(null, 'أَحْسَنْت'); }),
+      h('label', null, 'صَوْتُ الجِهَاز لِلجُمَلِ النَّادِرَة'), seg(S.tts, 'نَعَم', 'لَا', v => S.tts = v)),
     h('div', { class: 'card pcard' },
       h('div', { class: 'ph' }, '🎙️ سَجِّلْ بِصَوْتِك'),
-      h('p', { class: 'hint' }, 'اِضْغَطْ 🎙️ وَتَكَلَّم، وَاضْغَطْ ⏹️ لِلحِفْظ. صَوْتُكَ يُحْفَظُ فِي الجِهَازِ فَقَط، وَيَسْمَعُهُ الطِّفْلُ بَدَل صَوْت الجِهَاز.'),
+      h('p', { class: 'hint' }, 'اِخْتِيَارِي: التَّطْبِيقُ فِيهِ صَوْتٌ طَبِيعِيّ. وَإِذَا سَجَّلْتَ بِصَوْتِكَ يَسْمَعُ الطِّفْلُ صَوْتَكَ بَدَلَه. اِضْغَطْ 🎙️ وَتَكَلَّم، ثُمَّ ⏹️ لِلحِفْظ. التَّسْجِيلُ يَبْقَى فِي الجِهَازِ فَقَط.'),
       groups.map(([title, rows]) => recGroup(title, rows))),
-    h('div', { class: 'card pcard' }, reset, h('p', { class: 'hint' }, 'أَبْجَد — الإِصْدَار 1.0')));
+    h('div', { class: 'card pcard' }, reset, h('p', { class: 'hint' }, 'أَبْجَد — الإِصْدَار 1.1')));
 }
 
 function recGroup(title, rows) {

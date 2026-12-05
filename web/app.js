@@ -26,6 +26,7 @@ function setupScreen() {
   const inp = h('input', { class: 'name', placeholder: 'اكتب الاسم هنا', value: S.name, maxlength: 14 });
   const bb = h('button', { class: 'gbtn' + (g === 'b' ? ' on' : ''), onclick: () => { g = 'b'; bb.classList.add('on'); gb.classList.remove('on'); Sfx.tap(); } }, '👦', h('span', null, 'وَلَد'));
   const gb = h('button', { class: 'gbtn' + (g === 'g' ? ' on' : ''), onclick: () => { g = 'g'; gb.classList.add('on'); bb.classList.remove('on'); Sfx.tap(); } }, '👧', h('span', null, 'بِنْت'));
+  setTimeout(() => Voice.say(null, P.welcome()), 600);
   return h('div', { class: 'setup' },
     h('div', { class: 'logo bounce' }, 'أَبْجَد'),
     h('p', { class: 'sub' }, 'نَتَعَلَّمُ وَنَلْعَبُ مَعًا'),
@@ -49,23 +50,25 @@ function homeScreen() {
     h('div', { class: 'top' }, gear, h('div', { class: 'stars' }, '⭐ ', String(S.stars))),
     h('div', { class: 'hello' }, hi),
     h('div', { class: 'logo small' }, 'أَبْجَد'),
+    h('button', { class: 'journey-btn pop-in', onclick: () => { Sfx.pop(); Voice.say(null, P.journey()); go(journeyScreen); } },
+      h('span', { class: 'jic' }, '🚀'), h('span', null, h('b', null, 'رِحْلَةُ الحُرُوف'), h('small', null, 'حَرْف ' + (Object.keys(S.done).length + 1 > 28 ? 28 : Object.keys(S.done).length + 1) + ' مِنْ 28')), h('span', { class: 'jgo' }, '▶')),
     h('div', { class: 'worlds' }, D.worlds.map((w, i) =>
       h('button', { class: 'world pop-in', style: { background: w.bg, animationDelay: i * 60 + 'ms' },
         onclick: () => { Sfx.pop(); sayW(w.t); go(worldScreen, w.id); } },
         h('div', { class: 'wic', style: { color: w.fg } }, w.ic),
         h('div', { class: 'wt', style: { color: w.fg } }, w.t)))),
-    h('button', { class: 'garden-btn', onclick: () => { Sfx.pop(); go(gardenScreen); } },
+    h('button', { class: 'garden-btn', onclick: () => { Sfx.pop(); Voice.say(null, P.garden()); go(gardenScreen); } },
       '🌳 حَدِيقَتِي ', h('span', null, S.garden.length + ' / ' + D.animals.length)));
 }
 
 /* ---------- عالم ---------- */
 const GAMES = {
-  letters: [['findLetter', 'أَيْنَ الحَرْف؟', '🔎'], ['pickPic', 'صُورَة تَبْدَأ بِالحَرْف', '🖼️'], ['trace', 'اُرْسُمِ الحَرْف', '✍️'], ['memory', 'الذَّاكِرَة', '🃏']],
-  animals: [['whereIs', 'أَيْنَ الحَيَوَان؟', '🔎'], ['shadow', 'لِمَنْ هَذَا الظِّلّ؟', '🌑'], ['memory', 'الذَّاكِرَة', '🃏']],
-  fruits: [['whereIs', 'أَيْنَ؟', '🔎'], ['shadow', 'لِمَنْ هَذَا الظِّلّ؟', '🌑'], ['memory', 'الذَّاكِرَة', '🃏']],
-  shapes: [['whereShape', 'أَيْنَ الشَّكْل؟', '🔺'], ['whereColor', 'أَيْنَ اللَّوْن؟', '🎨']],
-  names: [['firstLetter', 'بِأَيِّ حَرْفٍ يَبْدَأ؟', '🔤']],
-  numbers: [['count', 'عُدّ وَاخْتَر', '🧮'], ['connect', 'وَصِّل', '🔗']],
+  letters: ['findLetter', 'pickPic', 'bubbles', 'complete', 'trace', 'memory'],
+  animals: ['whereIs', 'feed', 'shadow', 'odd', 'sortKind', 'memory'],
+  fruits: ['whereIs', 'sortColor', 'shadow', 'odd', 'sortKind', 'memory'],
+  shapes: ['whereShape', 'whereColor', 'sortColor'],
+  names: ['firstLetter', 'completeName'],
+  numbers: ['count', 'balloons', 'order', 'connect'],
 };
 
 function worldScreen(id) {
@@ -85,8 +88,11 @@ function worldScreen(id) {
   if (id === 'numbers') D.numbers.forEach(n => grid.append(tile([h('span', { class: 'num' }, String(n[0])), h('span', { class: 'lbl' }, n[1])], () => go(numberScreen, n[0] - 1))));
 
   return h('div', { class: 'world-screen' }, bar(w.t, w.fg),
-    h('div', { class: 'games' }, GAMES[id].map(([g, t, ic]) =>
-      h('button', { class: 'gamebtn', style: { background: w.fg }, onclick: () => { Sfx.pop(); startGame(g, id); } }, h('span', null, ic), t))),
+    h('div', { class: 'sect' }, 'اِلْعَب 🎮'),
+    h('div', { class: 'games' }, GAMES[id].map((g, k) =>
+      h('button', { class: 'gamecard pop-in', style: { background: w.bg, animationDelay: k * 50 + 'ms' },
+        onclick: e => { Sfx.pop(); wiggle(e.currentTarget); Voice.say(null, GAME_INFO[g][0]); setTimeout(() => startGame(g, id), 700); } },
+        h('span', { class: 'gic' }, GAME_INFO[g][1]), h('span', { class: 'gt', style: { color: w.fg } }, GAME_INFO[g][0])))),
     h('div', { class: 'sect' }, 'تَعَرَّف 👀'), grid);
 }
 
@@ -106,20 +112,21 @@ function itemCard(pic, name, line, animal, isHtml) {
 }
 
 /* صفحة الحرف */
-function letterScreen(i) {
+function letterScreen(i, onNext) {
   const L = D.letters[i];
   const say = () => Voice.say('l:' + L[0], L[1]);
-  setTimeout(say, 250);
+  setTimeout(() => onNext ? Voice.say(Voice.keys.has('l:' + L[0]) ? 'l:' + L[0] : null, P.thisLetter(L)) : say(), 300);
   const big = h('button', { class: 'bigletter bounce', style: { color: PAL[i % PAL.length] }, onclick: e => { Sfx.tap(); wiggle(e.currentTarget); say(); } }, L[0]);
-  return h('div', { class: 'letter-screen' }, bar('حَرْفُ ' + L[1], W('letters').fg),
+  return h('div', { class: 'letter-screen' }, onNext ? h('div', { class: 'bar' }, h('button', { class: 'round', onclick: back }, '➜'), h('div', { class: 'title', style: { color: W('letters').fg } }, 'حَرْفُ ' + L[1]), h('div')) : bar('حَرْفُ ' + L[1], W('letters').fg),
     h('div', { class: 'lhead' },
-      h('button', { class: 'round nav', disabled: i === 0 ? '' : null, onclick: () => { stack.pop(); go(letterScreen, i - 1); } }, '➜'),
+      h('button', { class: 'round nav', disabled: i === 0 || onNext ? '' : null, onclick: () => { stack.pop(); go(letterScreen, i - 1); } }, '➜'),
       big,
-      h('button', { class: 'round nav flip', disabled: i === D.letters.length - 1 ? '' : null, onclick: () => { stack.pop(); go(letterScreen, i + 1); } }, '➜')),
+      h('button', { class: 'round nav flip', disabled: i === D.letters.length - 1 || onNext ? '' : null, onclick: () => { stack.pop(); go(letterScreen, i + 1); } }, '➜')),
     h('div', { class: 'forms' }, forms(L[0]).map(f => h('span', null, f))),
     h('div', { class: 'words' }, L[2].map(([wd, e]) => h('button', { class: 'word', onclick: ev => { Sfx.pop(); wiggle(ev.currentTarget); sayW(wd); } },
       h('span', { class: 'emo' }, e), h('span', { class: 'lbl' }, h('b', null, firstL(wd)), plain(wd).slice(1))))),
-    h('button', { class: 'big go tgo', onclick: () => { Sfx.pop(); startGame('trace', 'letters', i); } }, '✍️ اُرْسُمْ حَرْفَ ' + L[1]));
+    onNext ? h('button', { class: 'big go tgo', onclick: () => { Sfx.pop(); onNext(); } }, 'يَلَّا نَلْعَب ⬅️')
+      : h('button', { class: 'big go tgo', onclick: () => { Sfx.pop(); startGame('trace', 'letters', { fix: i, rounds: 1 }); } }, '✍️ ' + P.trace(L)));
 }
 
 /* صفحة الرقم: تعدّ معه */

@@ -23,6 +23,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
+          ref: main
 
       - name: Pick apps
         id: pick
@@ -59,6 +60,17 @@ jobs:
           if ! command -v ldid >/dev/null && [ ! -x "$THEOS/toolchain/linux/iphone/bin/ldid" ]; then
             sudo curl -fsSL -o /usr/local/bin/ldid https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64
             sudo chmod +x /usr/local/bin/ldid
+          fi
+
+      - name: Natural voices
+        run: |
+          pip install -q edge-tts
+          node tools/texts.js /tmp/texts.json
+          python3 tools/voices.py /tmp/texts.json | tail -5
+          if [ -n "$(git status --porcelain web/voice)" ]; then
+            git -c user.name=ci -c user.email=ci@local add web/voice
+            git -c user.name=ci -c user.email=ci@local commit -qm "أصوات طبيعية [skip ci]"
+            git pull -q --rebase origin main && git push -q origin HEAD:main || echo "تعذر رفع الأصوات"
           fi
 
       - name: Build

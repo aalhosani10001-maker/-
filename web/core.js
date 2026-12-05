@@ -69,6 +69,12 @@ const Voice = { keys: new Set(), cur: null, src: null, arVoice: null, db: null, 
     if (window.speechSynthesis) speechSynthesis.cancel();
   },
   has(text) { return !!this.idx[text]; },
+  packs: {}, // للمعاينة في المتصفح: كل الأصوات في ملف واحد
+  async packed(v, h) {
+    if (!this.packs[v]) this.packs[v] = fetch('voice/' + v + '.json').then(r => r.json());
+    const b = atob((await this.packs[v])[h]), u = new Uint8Array(b.length);
+    for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer;
+  },
   // صوت طبيعي جاهز (فاطمة أو حمدان)
   async clip(text) {
     const h = this.idx[text]; if (!h) return false;
@@ -76,7 +82,7 @@ const Voice = { keys: new Set(), cur: null, src: null, arVoice: null, db: null, 
     const tok = this.tok;
     try {
       let buf = this.bufs[url];
-      if (!buf) { const ab = await (await fetch(url)).arrayBuffer(); buf = this.bufs[url] = await new Promise((res, rej) => c.decodeAudioData(ab, res, rej)); }
+      if (!buf) { const ab = window.VOICE_PACK ? await this.packed(S.voice || 'f', h) : await (await fetch(url)).arrayBuffer(); buf = this.bufs[url] = await new Promise((res, rej) => c.decodeAudioData(ab, res, rej)); }
       if (tok !== this.tok) return true;
       const s = c.createBufferSource(), g = c.createGain(); g.gain.value = 1.4;
       s.buffer = buf; s.connect(g); g.connect(c.destination); s.start(); this.src = s;

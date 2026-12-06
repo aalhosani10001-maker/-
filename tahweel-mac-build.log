@@ -1,0 +1,9 @@
+../ios/Common.m:160:66: warning: implicit conversion from enumeration type 'enum CGImageAlphaInfo' to different enumeration type 'CGBitmapInfo' (aka 'enum CGBitmapInfo') [-Wimplicit-enum-enum-cast]
+  160 |   CGContextRef c = CGBitmapContextCreate(NULL, iw, ih, 8, 0, cs, kCGImageAlphaNoneSkipLast);
+      |                    ~~~~~~~~~~~~~~~~~~~~~                         ^~~~~~~~~~~~~~~~~~~~~~~~~
+1 warning generated.
+../ios/Common.m:160:66: warning: implicit conversion from enumeration type 'enum CGImageAlphaInfo' to different enumeration type 'CGBitmapInfo' (aka 'enum CGBitmapInfo') [-Wimplicit-enum-enum-cast]
+  160 |   CGContextRef c = CGBitmapContextCreate(NULL, iw, ih, 8, 0, cs, kCGImageAlphaNoneSkipLast);
+      |                    ~~~~~~~~~~~~~~~~~~~~~                         ^~~~~~~~~~~~~~~~~~~~~~~~~
+1 warning generated.
+build/محوّل.app: replacing existing signature

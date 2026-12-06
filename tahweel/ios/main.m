@@ -132,7 +132,7 @@ static NSString *ImportFile(NSURL *url, NSString *name) {
     PHPickerConfiguration *cfg = [[PHPickerConfiguration alloc] init];
     cfg.selectionLimit = 0; cfg.filter = [PHPickerFilter imagesFilter];
     cfg.preferredAssetRepresentationMode = PHPickerConfigurationAssetRepresentationModeCurrent;
-    if (@available(iOS 15.0, *)) cfg.selection = PHPickerConfigurationSelectionOrdered;
+    cfg.selection = PHPickerConfigurationSelectionOrdered;
     PHPickerViewController *p = [[PHPickerViewController alloc] initWithConfiguration:cfg];
     p.delegate = self; [self present:p];
   }

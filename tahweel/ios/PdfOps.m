@@ -227,7 +227,7 @@ NSDictionary *TRunPDF(NSString *tool, NSArray *files, NSDictionary *o, TProgress
           BOOL ok = NO;
           if (level == 1) {
             // يحافظ على النص: يضغط الصور داخل الملف فقط
-            if (@available(iOS 16.4, *)) {
+            if ([[NSProcessInfo processInfo] isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion){16, 4, 0}]) {
               ok = WriteDoc(d, out, @{ PDFDocumentSaveImagesAsJPEGOption: @YES, PDFDocumentOptimizeImagesForScreenOption: @YES });
             } else {
               [notes addObject:@"الضغط الخفيف يحتاج نظام 16.4 أو أحدث — استُخدم المستوى المتوسط"];

@@ -1,6 +1,6 @@
 // محوّل — السجل، المجلدات، سجل الملفات، الصيغ، وأدوات الصور المشتركة
 #import "Common.h"
-#import <MobileCoreServices/MobileCoreServices.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 static NSMutableArray *gLog;
 void TLog(NSString *fmt, ...) {
@@ -124,7 +124,7 @@ NSDictionary *TFormatForKey(NSString *key) {
 NSDictionary *TFormatForUTI(NSString *uti) {
   for (NSDictionary *f in TWritableFormats()) if ([f[@"uti"] isEqualToString:uti]) return f;
   if ([uti isEqualToString:@"public.heif"]) return @{ @"key": @"heic", @"ext": @"HEIF", @"uti": uti };
-  NSString *ext = (__bridge_transfer NSString *)UTTypeCopyPreferredTagWithClass((__bridge CFStringRef)uti, kUTTagClassFilenameExtension);
+  NSString *ext = [UTType typeWithIdentifier:uti].preferredFilenameExtension;
   return ext ? @{ @"key": @"", @"ext": ext.uppercaseString, @"uti": uti } : nil;
 }
 

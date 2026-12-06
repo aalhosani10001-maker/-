@@ -9,7 +9,7 @@ on:
         default: ios
   push:
     branches: [main]
-    paths: ["ios/**", "web/**"]
+    paths: ["ios/**", "web/**", "tahweel/**"]
 
 permissions:
   contents: write
@@ -31,7 +31,11 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             APPS="${{ github.event.inputs.app }}"
           else
-            APPS=ios
+            CH=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "ios/")
+            APPS=""
+            echo "$CH" | grep -qE '^(ios|web)/' && APPS="ios"
+            echo "$CH" | grep -q '^tahweel/' && APPS="$APPS tahweel/ios"
+            [ -n "$APPS" ] || APPS=ios
           fi
           echo "apps=$APPS" >> "$GITHUB_OUTPUT"
           echo "apps: $APPS"
@@ -63,6 +67,7 @@ jobs:
           fi
 
       - name: Natural voices
+        if: contains(format(' {0} ', steps.pick.outputs.apps), ' ios ')
         run: |
           pip install -q edge-tts
           node tools/texts.js /tmp/texts.json
@@ -78,6 +83,7 @@ jobs:
           chmod +x tools/ci-build.sh; mkdir -p dist
           for APP in ${{ steps.pick.outputs.apps }}; do
             tools/ci-build.sh "$APP" | tee -a dist/summary.txt
+            tail -1 dist/summary.txt | grep -q "^نجح" || exit 1
           done
 
       - name: Upload build log on failure

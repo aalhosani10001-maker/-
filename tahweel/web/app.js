@@ -33,7 +33,7 @@ const App = {
 
   async init() {
     const r = await Native.call('ready');
-    this.formats = r.formats || []; this.version = r.version; this.lightCompress = !!r.lightCompress;
+    this.formats = r.formats || []; this.version = r.version; this.mac = !!r.mac; this.lightCompress = !!r.lightCompress;
     this.render();
     document.addEventListener('click', e => this.onClick(e));
     document.addEventListener('input', e => this.onInput(e));
@@ -279,7 +279,7 @@ const App = {
     const n = this.sel.size;
     let h = `<div class="page"><div class="top"><button class="icon-btn" data-act="home" aria-label="رجوع">${I.back}</button><h2>الملفات الناتجة</h2>
       ${this.outputs.length ? `<button class="chip" data-act="selAll">${n === this.outputs.length ? 'إلغاء التحديد' : 'تحديد الكل'}</button>` : ''}</div>
-      <p class="lead">تجدها أيضاً في تطبيق الملفات داخل مجلد «محوّل». اضغط على الملف لمعاينته.</p>`;
+      <p class="lead">${this.mac ? 'تجدها أيضاً في مجلد المستندات داخل مجلد «محوّل».' : 'تجدها أيضاً في تطبيق الملفات داخل مجلد «محوّل».'} اضغط على الملف لمعاينته.</p>`;
     if (!this.outputs.length) h += `<div class="card"><div class="empty">لا توجد ملفات بعد</div></div>`;
     else h += `<div class="card"><ul class="files" style="margin:0">${this.outputs.map((f, i) => this.fileRow(f, i, { preview: true, check: true })).join('')}</ul></div>`;
     if (n) h += `<div class="go-wrap"><div class="btns" style="max-width:728px;margin:0 auto">
@@ -310,7 +310,7 @@ const App = {
     this.sheet(`<h2>عن التطبيق</h2><div class="card">
       <div class="row-link"><span>الإصدار</span><b class="ltr">${esc(this.version)}</b></div>
       <div class="row-link"><span>كل العمل يتم على جهازك، ولا يُرفع أي ملف للإنترنت.</span></div>
-      <div class="row-link"><span>النتائج محفوظة داخل تطبيق الملفات: على جهازك، ثم مجلد «محوّل»، ثم «المخرجات».</span></div>
+      <div class="row-link"><span>${this.mac ? 'النتائج محفوظة في مجلد المستندات، داخل مجلد «محوّل».' : 'النتائج محفوظة داخل تطبيق الملفات: على جهازك، ثم مجلد «محوّل»، ثم «المخرجات».'}</span></div>
       <div class="row-link"><span>يمكنك فتح أي صورة أو ملف بي دي إف من تطبيق آخر عبر زر المشاركة ثم اختيار «محوّل».</span></div></div>
       <div class="btns"><button class="btn wide" data-act="diag">سجل التشخيص</button><button class="btn wide" data-act="closeSheet">إغلاق</button></div>`);
   },

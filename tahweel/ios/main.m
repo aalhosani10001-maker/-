@@ -124,7 +124,7 @@ static NSString *ImportFile(NSURL *url, NSString *name) {
     for (NSDictionary *f in TWritableFormats()) [fm addObject:@{ @"key": f[@"key"], @"label": f[@"label"], @"lossy": f[@"lossy"] }];
     NSArray *pend = gPendingIncoming ?: @[]; gPendingIncoming = nil;
     [self reply:mid value:@{ @"version": [NSBundle mainBundle].infoDictionary[@"CFBundleShortVersionString"],
-                             @"ios": [UIDevice currentDevice].systemVersion, @"formats": fm, @"incoming": pend,
+                             @"ios": [UIDevice currentDevice].systemVersion, @"formats": fm, @"mac": @([NSProcessInfo processInfo].isMacCatalystApp), @"incoming": pend,
                              @"lightCompress": @([[NSProcessInfo processInfo] isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion){16, 4, 0}]) }];
   }
   else if ([cmd isEqualToString:@"pickPhotos"]) {
@@ -315,6 +315,10 @@ static NSString *ImportFile(NSURL *url, NSString *name) {
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)s options:(UISceneConnectionOptions *)o {
   self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
   self.window.rootViewController = [WebVC new];
+#if TARGET_OS_MACCATALYST
+  ((UIWindowScene *)scene).sizeRestrictions.minimumSize = CGSizeMake(440, 640);
+  ((UIWindowScene *)scene).title = @"محوّل";
+#endif
   [self.window makeKeyAndVisible];
   if (o.URLContexts.count) [self scene:scene openURLContexts:o.URLContexts];
 }

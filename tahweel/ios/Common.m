@@ -32,7 +32,11 @@ static NSString *EnsureDir(NSString *p) {
 NSString *TInDir(void) { return EnsureDir([NSTemporaryDirectory() stringByAppendingPathComponent:@"in"]); }
 NSString *TOutDir(void) {
   NSString *d = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+#if TARGET_OS_MACCATALYST
+  return EnsureDir([d stringByAppendingPathComponent:@"محوّل"]);   // على الماك: مجلد المستندات ← محوّل
+#else
   return EnsureDir([d stringByAppendingPathComponent:@"المخرجات"]);
+#endif
 }
 NSString *TUniquePath(NSString *dir, NSString *name) {
   NSString *base = name.stringByDeletingPathExtension, *ext = name.pathExtension;

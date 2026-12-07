@@ -30,6 +30,9 @@ run_case() { # $1 نظام الملفات  $2 نسخة احتياطية 1/0
   hdiutil detach "$DEV" -force > /dev/null 2>&1 || true
   # كل ملف أصلي يجب أن يعود مطابقاً بايت ببايت
   local SUMS; SUMS=$(find "$OUT" -type f -not -name ".*" -not -name "*.img" -exec md5 -q {} \;)
+  find "$OUT" -type f \( -name "*.mov" -o -name "*.mp4" \) -exec ls -l {} \; | awk '{print $5, $NF}' >> "$RES"
+  ls -l ci/sample | awk '{print $5, $NF}' >> "$RES"
+  for M in $(find "$OUT" -type f -name "*.mov"); do cmp "$M" ci/sample/clip2.mov 2>&1 | head -1 >> "$RES"; done
   for F in ci/sample/*; do
     if echo "$SUMS" | grep -q "$(md5 -q "$F")"; then echo "مطابق: $(basename "$F")" | tee -a "$RES"; else echo "غير مطابق: $(basename "$F")" | tee -a "$RES"; FAIL=1; fi
   done

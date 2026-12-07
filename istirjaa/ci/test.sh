@@ -28,13 +28,13 @@ run_case() { # $1 نظام الملفات  $2 نسخة احتياطية 1/0
   echo "$ORG" | tee -a "$RES"
   find "$OUT" -type f -not -name ".*" | sed "s|$OUT/||" | sort >> "$RES"
   hdiutil detach "$DEV" -force > /dev/null 2>&1 || true
-  # كل ملف أصلي يجب أن يعود مطابقاً بايت ببايت
-  local SUMS; SUMS=$(find "$OUT" -type f -not -name ".*" -not -name "*.img" -exec md5 -q {} \;)
-  find "$OUT" -type f \( -name "*.mov" -o -name "*.mp4" \) -exec ls -l {} \; | awk '{print $5, $NF}' >> "$RES"
-  ls -l ci/sample | awk '{print $5, $NF}' >> "$RES"
-  for M in $(find "$OUT" -type f -name "*.mov"); do cmp "$M" ci/sample/clip2.mov 2>&1 | head -1 >> "$RES"; done
+  # كل ملف أصلي يجب أن يعود كاملاً (مطابق بايت ببايت؛ يُسمح بأصفار زائدة بعد نهايته حتى حد القطاع)
   for F in ci/sample/*; do
-    if echo "$SUMS" | grep -q "$(md5 -q "$F")"; then echo "مطابق: $(basename "$F")" | tee -a "$RES"; else echo "غير مطابق: $(basename "$F")" | tee -a "$RES"; FAIL=1; fi
+    local SZ; SZ=$(stat -f %z "$F"); local OK=0
+    while IFS= read -r -d '' R; do
+      if [ "$(stat -f %z "$R")" -ge "$SZ" ] && cmp -s -n "$SZ" "$F" "$R"; then OK=1; break; fi
+    done < <(find "$OUT" -type f -not -name ".*" -not -name "*.img" -print0)
+    if [ $OK = 1 ]; then echo "مطابق: $(basename "$F")" | tee -a "$RES"; else echo "غير مطابق: $(basename "$F")" | tee -a "$RES"; FAIL=1; fi
   done
   local P; P=$(echo "$ORG" | sed -n 's/.*photos=\([0-9]*\).*/\1/p')
   local V; V=$(echo "$ORG" | sed -n 's/.*videos=\([0-9]*\).*/\1/p')

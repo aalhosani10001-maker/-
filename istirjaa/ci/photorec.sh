@@ -15,7 +15,7 @@ if [ -f "$JP/lib/libjpeg.a" ]; then
   JPEG_OPTS="--with-jpeg-includes=$JP/include --with-jpeg-lib=$WORK/jpeg"
 fi
 ./configure --disable-qt --without-ewf --without-ntfs --without-ntfs3g --without-reiserfs \
-  --without-ext2fs --without-uuid --without-iconv $JPEG_OPTS > "$WORK/configure.log" 2>&1 \
+  --without-ext2fs --without-iconv --enable-missing-uuid-ok $JPEG_OPTS > "$WORK/configure.log" 2>&1 \
   || { tail -30 "$WORK/configure.log"; exit 1; }
 grep -E "^(  )?(Use|jpeg|ncurses)" "$WORK/configure.log" | head || true
 make -j4 -C src photorec > "$WORK/make.log" 2>&1 || { grep -E "error" "$WORK/make.log" | head -20; exit 1; }

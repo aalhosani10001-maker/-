@@ -9,16 +9,17 @@ APP="build/استرجاع.app"
 rm -rf build/استرجاع.app build/Istirjaa build/AppIcon.iconset
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/bin"
 
-if [ ! -x cache/photorec ]; then
-  bash ci/photorec.sh cache >> "$LOG" 2>&1 || { echo "فشل بناء محرك البحث:"; tail -25 "$LOG"; exit 1; }
-fi
-cp cache/photorec "$APP/Contents/Resources/bin/photorec"
-
 if ! xcrun swiftc -O -swift-version 5 -target arm64-apple-macos13.0 -parse-as-library \
     Sources/*.swift -o build/Istirjaa >> "$LOG" 2>&1; then
   echo "فشل بناء الكود — أول الأخطاء:"; grep -E "error:" "$LOG" | sed 's|.*/Sources/||' | sort -u | head -25; exit 1
 fi
 cp build/Istirjaa "$APP/Contents/MacOS/Istirjaa"
+
+if [ ! -x cache/photorec ]; then
+  bash ci/photorec.sh cache >> "$LOG" 2>&1 || { echo "فشل بناء محرك البحث:"; tail -25 "$LOG"; exit 1; }
+fi
+cp cache/photorec "$APP/Contents/Resources/bin/photorec"
+
 
 mkdir -p build/AppIcon.iconset
 for s in 16 32 128 256 512; do

@@ -53,6 +53,8 @@ enum Organizer {
             // المكررات
             if let key = fingerprint(f, size: size) {
                 if seen[key] != nil {
+                    // نسخ مكررة من ملفات غير الوسائط غالباً بقايا نظام — تُحذف بدل أن تزحم المجلد
+                    if kind == "other" { try? fm.removeItem(at: f); continue }
                     res.dups += 1
                     _ = move(f, to: out.appendingPathComponent(Names.dups), base: f.deletingPathExtension().lastPathComponent, ext: ext, used: &usedNames)
                     continue

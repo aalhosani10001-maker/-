@@ -218,7 +218,7 @@ final class Engine {
         let raw = out.appendingPathComponent(Names.raw)
         try? FileManager.default.createDirectory(at: raw, withIntermediateDirectories: true)
         let deep = opts["deep"] == "1"
-        let cmd = "partition_none,options,keep_corrupted_file,\(deep ? "paranoid_bf," : "")fileopt,everything,enable,fat,disable,wholespace,search"
+        let cmd = "partition_none,options,keep_corrupted_file,\(deep ? "paranoid_bf," : "")fileopt,everything,enable,fat,disable,dovecot,disable,wholespace,search"
 
         let p = Process()
         p.executableURL = bin

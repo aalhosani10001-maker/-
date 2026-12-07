@@ -28,6 +28,11 @@ run_case() { # $1 نظام الملفات  $2 نسخة احتياطية 1/0
   echo "$ORG" | tee -a "$RES"
   find "$OUT" -type f -not -name ".*" | sed "s|$OUT/||" | sort >> "$RES"
   hdiutil detach "$DEV" -force > /dev/null 2>&1 || true
+  # كل ملف أصلي يجب أن يعود مطابقاً بايت ببايت
+  local SUMS; SUMS=$(find "$OUT" -type f -not -name ".*" -not -name "*.img" -exec md5 -q {} \;)
+  for F in ci/sample/*; do
+    if echo "$SUMS" | grep -q "$(md5 -q "$F")"; then echo "مطابق: $(basename "$F")" | tee -a "$RES"; else echo "غير مطابق: $(basename "$F")" | tee -a "$RES"; FAIL=1; fi
+  done
   local P; P=$(echo "$ORG" | sed -n 's/.*photos=\([0-9]*\).*/\1/p')
   local V; V=$(echo "$ORG" | sed -n 's/.*videos=\([0-9]*\).*/\1/p')
   if [ "${P:-0}" -ge 2 ] && [ "${V:-0}" -ge 2 ]; then echo "PASS $FS" | tee -a "$RES"; else echo "FAIL $FS" | tee -a "$RES"; FAIL=1; fi

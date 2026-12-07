@@ -20,6 +20,7 @@ final class Engine {
     }
 
     static func main(_ args: [String]) -> Int32 {
+        FileHandle.standardError.write("المحرك بدأ (المستخدم \(getuid()))\n".data(using: .utf8)!)
         var o: [String: String] = [:]
         var i = 0
         while i < args.count {

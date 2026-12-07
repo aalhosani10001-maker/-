@@ -137,12 +137,26 @@ final class AppModel: ObservableObject {
         let log = dir.appendingPathComponent(Names.engineLog).path
         let cmd = ([exe] + all).map(shellQuote).joined(separator: " ")
         if asRoot {
+            // نسخة من المحرك داخل مجلد العمل بلا علامة الحجر، ونسجل كل خطوة ورمز خروج المحرك للتشخيص
+            let bin = dir.appendingPathComponent(".bin")
+            let engineCopy = bin.appendingPathComponent("engine").path
+            let prCopy = bin.appendingPathComponent("photorec").path
+            var rootArgs = all
+            if let i = rootArgs.firstIndex(of: "--photorec") { rootArgs[i + 1] = prCopy }
+            let rootCmd = ([engineCopy] + rootArgs).map(shellQuote).joined(separator: " ")
+            let L = shellQuote(log)
             let script = """
             #!/bin/bash
-            /usr/bin/xattr -dr com.apple.quarantine \(shellQuote(Bundle.main.bundlePath)) 2>/dev/null
-            nohup \(cmd) > \(shellQuote(log)) 2>&1 < /dev/null &
+            echo "تشغيل: $(date) المستخدم $(id -u)" >> \(L)
+            /bin/mkdir -p \(shellQuote(bin.path)) >> \(L) 2>&1
+            /bin/cp -f \(shellQuote(exe)) \(shellQuote(engineCopy)) >> \(L) 2>&1
+            /bin/cp -f \(shellQuote(photorec)) \(shellQuote(prCopy)) >> \(L) 2>&1
+            /usr/bin/xattr -c \(shellQuote(engineCopy)) \(shellQuote(prCopy)) >> \(L) 2>&1
+            /bin/chmod 755 \(shellQuote(engineCopy)) \(shellQuote(prCopy)) >> \(L) 2>&1
+            ( \(rootCmd) ; echo "رمز خروج المحرك: $?" ) >> \(L) 2>&1 < /dev/null &
             exit 0
             """
+            _ = cmd
             let sh = dir.appendingPathComponent(".run.sh")
             try? script.write(to: sh, atomically: true, encoding: .utf8)
             let prompt = "يحتاج «استرجاع» إذنك لقراءة بطاقة الذاكرة مباشرة. البطاقة تُقرأ فقط ولا يُكتب عليها أي شيء."

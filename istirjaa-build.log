@@ -1,0 +1,15 @@
+Sources/Disks.swift:35:17: warning: initialization of immutable value 'removable' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
+33 |             guard let info = plist(["info", "-plist", id]) else { continue }
+34 |             let isInternal = info["Internal"] as? Bool ?? true
+35 |             let removable = (info["RemovableMedia"] as? Bool ?? false) || (info["Removable"] as? Bool ?? false)
+   |                 `- warning: initialization of immutable value 'removable' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
+36 |             let proto = info["BusProtocol"] as? String ?? ""
+37 |             let isCard = proto.localizedCaseInsensitiveContains("secure digital") || proto == "SD"
+Sources/Model.swift:63:19: warning: value 'd' was defined but never used; consider replacing with boolean test [#no-usage]
+ 61 |     /// النسخة الاحتياطية تُفعّل تلقائياً فقط إذا كانت المساحة تكفي لها وللملفات المسترجعة
+ 62 |     func adjustImageOption() {
+ 63 |         guard let d = selected else { return }
+    |                   `- warning: value 'd' was defined but never used; consider replacing with boolean test [#no-usage]
+ 64 |         makeImage = true
+ 65 |     }
+build/استرجاع.app: replacing existing signature

@@ -1,0 +1,8 @@
+المحرك بدأ (المستخدم 0)
+[2026-12-07 07-42-50] بدء المحرك: ["uid": "501", "engine": "1", "size": "314572800", "image": "0", "out": "/tmp/out-0", "disk": "disk7", "gid": "20", "photorec": "/Users/runner/work/-/-/istirjaa/build/استرجاع.app/Contents/Resources/bin/photorec", "deep": "0", "block": "512"]
+[2026-12-07 07-42-50] فصل البطاقة: 0 Forced unmount of all volumes on disk7 was successful
+[2026-12-07 07-42-50] تشغيل البحث: /dev/rdisk7 partition_none,options,keep_corrupted_file,fileopt,everything,enable,fat,disable,dovecot,disable,wholespace,search
+[2026-12-07 07-42-53] انتهى البحث برمز 0، الملفات: 7
+[2026-12-07 07-42-53] أُنقذ فيديو f0000769_ftyp.mov: 1061913 ← 1061913 بايت (أجزاء 2)
+[2026-12-07 07-42-53] فيديوهات أُنقذت: 1
+[2026-12-07 07-42-53] انتهى: 7 ملف

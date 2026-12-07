@@ -1,0 +1,10 @@
+المحرك بدأ (المستخدم 0)
+[2026-12-07 07-42-59] بدء المحرك: ["gid": "20", "size": "314572800", "out": "/tmp/out-1", "uid": "501", "authopen": "1", "deep": "0", "photorec": "/Users/runner/work/-/-/istirjaa/build/استرجاع.app/Contents/Resources/bin/photorec", "disk": "disk7", "engine": "1", "block": "512", "image": "1"]
+[2026-12-07 07-42-59] فصل البطاقة: 0 Forced unmount of all volumes on disk7 was successful
+[2026-12-07 07-42-59] قراءة البطاقة بأداة النظام: /dev/rdisk7
+[2026-12-07 07-43-11] انتهت القراءة: 314572800 من 314572800 بايت، رمز 0 
+[2026-12-07 07-43-11] تشغيل البحث: /tmp/out-1/نسخة البطاقة.img partition_none,options,keep_corrupted_file,fileopt,everything,enable,fat,disable,dovecot,disable,wholespace,search
+[2026-12-07 07-43-13] انتهى البحث برمز 0، الملفات: 7
+[2026-12-07 07-43-13] أُنقذ فيديو f0000769_ftyp.mov: 1061913 ← 1061913 بايت (أجزاء 2)
+[2026-12-07 07-43-13] فيديوهات أُنقذت: 1
+[2026-12-07 07-43-13] انتهى: 7 ملف

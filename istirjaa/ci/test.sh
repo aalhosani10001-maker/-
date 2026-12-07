@@ -31,6 +31,14 @@ run_case() { # $1 نظام الملفات  $2 نسخة احتياطية 1/0
   find "$OUT" -type f -name "*.mov" -print0 | while IFS= read -r -d '' M; do
     { echo "mov: $(stat -f %z "$M")"; cmp "ci/sample/clip2.mov" "$M" | head -1; cmp -l "ci/sample/clip2.mov" "$M" 2>/dev/null | wc -l; cmp -l "ci/sample/clip2.mov" "$M" 2>/dev/null | head -3; xxd -s 0 -l 48 "$M"; xxd -s 0 -l 48 ci/sample/clip2.mov; } >> "$RES" 2>&1
   done
+  if [ -f "$OUT/نسخة البطاقة.img" ]; then python3 - "$OUT/نسخة البطاقة.img" ci/sample/clip2.mov >> "$RES" 2>&1 <<'PY'
+import sys
+img=open(sys.argv[1],'rb').read(); f=open(sys.argv[2],'rb').read()
+print("whole contiguous:", img.find(f))
+for off in range(0,len(f),65536):
+    print("chunk",off, img.find(f[off:off+4096]))
+PY
+  fi
   # كل ملف أصلي يجب أن يعود كاملاً (مطابق بايت ببايت؛ يُسمح بأصفار زائدة بعد نهايته حتى حد القطاع)
   for F in ci/sample/*; do
     local SZ; SZ=$(stat -f %z "$F"); local OK=0

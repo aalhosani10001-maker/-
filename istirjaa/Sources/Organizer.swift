@@ -35,14 +35,7 @@ enum Organizer {
     static func organize(out: URL, progress: @escaping (Double, String) -> Void) async -> OrganizeResult {
         let fm = FileManager.default
         let raw = out.appendingPathComponent(Names.raw)
-        var files: [URL] = []
-        if let e = fm.enumerator(at: raw, includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey]) {
-            for case let u as URL in e {
-                let name = u.lastPathComponent.lowercased()
-                if name == "report.xml" || name.hasSuffix(".log") { continue }
-                if (try? u.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true { files.append(u) }
-            }
-        }
+        let files = listFiles(raw)
         var res = OrganizeResult()
         var seen: [String: Bool] = [:]
         var usedNames = Set<String>()
@@ -137,6 +130,17 @@ enum Organizer {
         progress(1, "اكتمل الترتيب")
         if let d = try? JSONEncoder().encode(res) { try? d.write(to: out.appendingPathComponent(Names.result)) }
         return res
+    }
+
+    static func listFiles(_ raw: URL) -> [URL] {
+        var files: [URL] = []
+        let all = FileManager.default.enumerator(at: raw, includingPropertiesForKeys: [.isRegularFileKey])?.allObjects as? [URL] ?? []
+        for u in all {
+            let name = u.lastPathComponent.lowercased()
+            if name == "report.xml" || name.hasSuffix(".log") { continue }
+            if (try? u.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true { files.append(u) }
+        }
+        return files.sorted { $0.path < $1.path }
     }
 
     static func move(_ f: URL, to folder: URL, base: String, ext: String, used: inout Set<String>) -> URL? {

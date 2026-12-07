@@ -2,7 +2,7 @@
 # يبني محرك فوتوريك (مفتوح المصدر) للماك من المصدر الرسمي، بمكتبات النظام فقط ومكتبة الصور مدمجة.
 # الاستخدام: bash ci/photorec.sh <مجلد الناتج>
 set -euo pipefail
-DEST="$1"; mkdir -p "$DEST"
+DEST="$1"; mkdir -p "$DEST"; DEST="$(cd "$DEST" && pwd)"
 WORK="$(mktemp -d)"
 brew install autoconf automake libtool pkg-config jpeg-turbo > /dev/null 2>&1 || true
 git clone -q --depth 1 --branch v7.2 https://github.com/cgsecurity/testdisk "$WORK/src"

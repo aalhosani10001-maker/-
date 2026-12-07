@@ -28,6 +28,9 @@ run_case() { # $1 نظام الملفات  $2 نسخة احتياطية 1/0
   echo "$ORG" | tee -a "$RES"
   find "$OUT" -type f -not -name ".*" | sed "s|$OUT/||" | sort >> "$RES"
   hdiutil detach "$DEV" -force > /dev/null 2>&1 || true
+  find "$OUT" -type f -name "*.mov" -print0 | while IFS= read -r -d '' M; do
+    { echo "mov: $(stat -f %z "$M")"; cmp "ci/sample/clip2.mov" "$M" | head -1; cmp -l "ci/sample/clip2.mov" "$M" 2>/dev/null | wc -l; cmp -l "ci/sample/clip2.mov" "$M" 2>/dev/null | head -3; xxd -s 0 -l 48 "$M"; xxd -s 0 -l 48 ci/sample/clip2.mov; } >> "$RES" 2>&1
+  done
   # كل ملف أصلي يجب أن يعود كاملاً (مطابق بايت ببايت؛ يُسمح بأصفار زائدة بعد نهايته حتى حد القطاع)
   for F in ci/sample/*; do
     local SZ; SZ=$(stat -f %z "$F"); local OK=0

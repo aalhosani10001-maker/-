@@ -28,10 +28,17 @@ jobs:
       - name: Real recovery test
         run: |
           bash istirjaa/ci/test.sh && echo "الاختبار نجح" >> dist/summary-istirjaa.txt || { echo "الاختبار فشل" >> dist/summary-istirjaa.txt; exit 1; }
+      - name: Screenshot
+        continue-on-error: true
+        run: |
+          open "istirjaa/build/استرجاع.app"; sleep 8
+          screencapture -x dist/shot-home.png || true
+          osascript -e 'tell application "System Events" to get name of every process whose visible is true' > dist/procs.txt 2>&1 || true
+          pkill -f Istirjaa || true
       - name: Push results to builds-istirjaa branch
         if: always()
         run: |
-          mkdir -p /tmp/res; cp dist/*.log dist/*.txt /tmp/res/ 2>/dev/null || true
+          mkdir -p /tmp/res; cp dist/*.log dist/*.txt dist/*.zip dist/*.png /tmp/res/ 2>/dev/null || true
           cp /tmp/engine-*.log /tmp/res/ 2>/dev/null || true
           cd /tmp/res && git init -q && git checkout -q -b builds-istirjaa
           git -c user.name=ci -c user.email=ci@local add -A

@@ -23,6 +23,7 @@ final class AppModel: ObservableObject {
     @Published var notice = ""
     @Published var stale = false
     @Published var jobDir: URL?
+    var finalDir: URL?
 
     private var diskTimer: Timer?
     private var pollTimer: Timer?
@@ -42,7 +43,10 @@ final class AppModel: ObservableObject {
     }
 
     var selected: CardDisk? { disks.first { $0.id == selectedID } }
-    var freeSpace: Int64 { Disks.freeSpace(at: outBase) }
+    /// مجلد العمل المؤقت: المحرك يعمل بصلاحية المدير، والنظام يمنعه من مجلدات المستندات وسطح المكتب والتنزيلات والأقراص الخارجية،
+    /// لذلك يكتب في مجلد مخفي داخل مجلد المستخدم، ثم ينقل التطبيق النتائج للمكان المختار.
+    static var workRoot: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".istirjaa-work") }
+    var freeSpace: Int64 { min(Disks.freeSpace(at: outBase), Disks.freeSpace(at: FileManager.default.homeDirectoryForCurrentUser)) }
     var isTranslocated: Bool { Bundle.main.bundlePath.contains("/AppTranslocation/") }
 
     func refreshDisks() {
@@ -109,10 +113,16 @@ final class AppModel: ObservableObject {
         launch(dir: dir, args: ["--source", img, "--image", "0", "--deep", "1"], asRoot: false)
     }
 
-    func launch(dir: URL, args: [String], asRoot: Bool) {
-        do { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) } catch {
+    func launch(dir finalTarget: URL, args: [String], asRoot: Bool) {
+        let dir = AppModel.workRoot.appendingPathComponent(finalTarget.lastPathComponent)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: finalTarget, withIntermediateDirectories: true)
+        } catch {
             fail("perm", "تعذّر إنشاء مجلد الحفظ: \(error.localizedDescription)"); return
         }
+        finalDir = finalTarget
+        UserDefaults.standard.set(finalTarget.path, forKey: "lastFinal")
         let exe = Bundle.main.executablePath ?? CommandLine.arguments[0]
         let photorec = Bundle.main.resourceURL!.appendingPathComponent("bin/photorec").path
         let all = ["--engine", "--out", dir.path, "--uid", "\(getuid())", "--gid", "\(getgid())", "--photorec", photorec] + args
@@ -162,6 +172,7 @@ final class AppModel: ObservableObject {
         let dir = URL(fileURLWithPath: path)
         guard let s = StatusFile.read(dir.appendingPathComponent(Names.status)) else { return }
         jobDir = dir
+        finalDir = UserDefaults.standard.string(forKey: "lastFinal").map { URL(fileURLWithPath: $0) }
         if !s.done && Date().timeIntervalSince1970 - s.updated < 30 {
             status = s; screen = .running; startPolling()
         } else if s.done, let d = try? Data(contentsOf: dir.appendingPathComponent(Names.result)),
@@ -223,11 +234,36 @@ final class AppModel: ObservableObject {
             r.deep = self.jobImage != nil
             r.stopped = s.stopped
             r.bad = s.bad
-            if let d = try? JSONEncoder().encode(r) { try? d.write(to: dir.appendingPathComponent(Names.result)) }
+            // نقل النتائج من مجلد العمل إلى المكان المختار
+            if let final = self.finalDir, final.path != dir.path {
+                self.organizeText = "نقل الملفات إلى المجلد المختار…"
+                let snapshot = r
+                r = await Task.detached { AppModel.moveResults(snapshot, from: dir, to: final) }.value
+                self.jobDir = final
+            }
+            let outDir = self.jobDir ?? dir
+            if let d = try? JSONEncoder().encode(r) { try? d.write(to: outDir.appendingPathComponent(Names.result)) }
             self.result = r
             self.screen = .results
             NSApp.requestUserAttention(.informationalRequest)
         }
+    }
+
+    nonisolated static func moveResults(_ res: OrganizeResult, from src: URL, to dst: URL) -> OrganizeResult {
+        let fm = FileManager.default
+        var r = res
+        let items = (try? fm.contentsOfDirectory(atPath: src.path)) ?? []
+        for name in items where name != Names.raw && name != Names.stop && name != Names.status {
+            let from = src.appendingPathComponent(name), to = dst.appendingPathComponent(name)
+            if fm.fileExists(atPath: to.path) { continue }
+            do { try fm.moveItem(at: from, to: to) } catch { continue }
+        }
+        let a = src.path + "/", b = dst.path + "/"
+        r.items = r.items.map { var x = $0; if x.path.hasPrefix(a) { x.path = b + x.path.dropFirst(a.count) }; return x }
+        if let p = r.imagePath, p.hasPrefix(a) { r.imagePath = b + p.dropFirst(a.count) }
+        try? fm.copyItem(at: src.appendingPathComponent(Names.status), to: dst.appendingPathComponent(Names.status))
+        try? fm.removeItem(at: src)
+        return r
     }
 
     func fail(_ code: String, _ text: String) {

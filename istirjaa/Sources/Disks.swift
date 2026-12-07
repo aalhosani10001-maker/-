@@ -35,10 +35,10 @@ enum Disks {
             let removable = (info["RemovableMedia"] as? Bool ?? false) || (info["Removable"] as? Bool ?? false)
             let proto = info["BusProtocol"] as? String ?? ""
             let isCard = proto.localizedCaseInsensitiveContains("secure digital") || proto == "SD"
-                || (info["MediaName"] as? String ?? "").localizedCaseInsensitiveContains("sd")
             let virtual = (info["VirtualOrPhysical"] as? String ?? "") == "Virtual"
             if virtual { continue }
-            if isInternal && !removable && !isCard { continue }
+            if isInternal && !isCard { continue }      // قرص الماك الداخلي لا يظهر أبداً
+            if id == "disk0" { continue }
             let size = (info["TotalSize"] as? NSNumber ?? info["Size"] as? NSNumber)?.int64Value ?? 0
             if size <= 0 { continue }
             var vols: [String] = []

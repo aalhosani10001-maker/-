@@ -1,0 +1,264 @@
+import Foundation
+import AppKit
+import SwiftUI
+
+enum Screen: Equatable {
+    case home, running, organizing, results, failed
+}
+
+@MainActor
+final class AppModel: ObservableObject {
+    @Published var screen: Screen = .home
+    @Published var disks: [CardDisk] = []
+    @Published var selectedID: String?
+    @Published var makeImage = true
+    @Published var deep = false
+    @Published var outBase: URL
+    @Published var status = EngineStatus()
+    @Published var organizeProgress = 0.0
+    @Published var organizeText = ""
+    @Published var result: OrganizeResult?
+    @Published var errorText = ""
+    @Published var errorCode = ""
+    @Published var notice = ""
+    @Published var stale = false
+    @Published var jobDir: URL?
+
+    private var diskTimer: Timer?
+    private var pollTimer: Timer?
+    private var jobDiskID: String?
+    private var jobImage: String?
+    var isDeepJob: Bool { jobImage != nil }
+
+    init() {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        outBase = home.appendingPathComponent("الملفات المسترجعة")
+        if let saved = UserDefaults.standard.string(forKey: "outBase") { outBase = URL(fileURLWithPath: saved) }
+        refreshDisks()
+        diskTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            Task { @MainActor in if self?.screen == .home { self?.refreshDisks() } }
+        }
+        resumeIfRunning()
+    }
+
+    var selected: CardDisk? { disks.first { $0.id == selectedID } }
+    var freeSpace: Int64 { Disks.freeSpace(at: outBase) }
+    var isTranslocated: Bool { Bundle.main.bundlePath.contains("/AppTranslocation/") }
+
+    func refreshDisks() {
+        let list = Disks.list()
+        if list != disks { disks = list }
+        if selectedID == nil || !list.contains(where: { $0.id == selectedID }) {
+            selectedID = list.count == 1 ? list[0].id : nil
+            adjustImageOption()
+        }
+    }
+
+    /// النسخة الاحتياطية تُفعّل تلقائياً فقط إذا كانت المساحة تكفي لها وللملفات المسترجعة
+    func adjustImageOption() {
+        guard let d = selected else { return }
+        makeImage = freeSpace >= d.size * 2
+    }
+
+    var spaceWarning: String? {
+        guard let d = selected else { return nil }
+        let free = freeSpace
+        if makeImage && free < d.size * 2 {
+            return "المساحة الفارغة \(Fmt.size(free)) — النسخة الاحتياطية تحتاج \(Fmt.size(d.size)) إضافة لمساحة الملفات المسترجعة. ألغِ النسخة أو اختر مكاناً آخر."
+        }
+        if !makeImage && free < d.size / 2 {
+            return "المساحة الفارغة \(Fmt.size(free)) قد لا تكفي لكل الملفات المسترجعة."
+        }
+        return nil
+    }
+
+    func chooseFolder() {
+        let p = NSOpenPanel()
+        p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true
+        p.prompt = "اختيار"
+        p.message = "اختر مكان حفظ الملفات المسترجعة (لا تختر بطاقة الذاكرة نفسها)"
+        if p.runModal() == .OK, let u = p.url {
+            outBase = u
+            UserDefaults.standard.set(u.path, forKey: "outBase")
+            adjustImageOption()
+        }
+    }
+
+    // MARK: التشغيل
+
+    func start() {
+        guard let d = selected else { return }
+        notice = ""
+        // منع الحفظ على البطاقة نفسها
+        let outPath = outBase.resolvingSymlinksInPath().path
+        for v in d.volumes where outPath.hasPrefix("/Volumes/\(v)") {
+            notice = "لا يمكن حفظ الملفات المسترجعة على نفس البطاقة — هذا يمسحها نهائياً. اختر مكاناً على الماك."
+            return
+        }
+        let stamp = Fmt.fileStamp.string(from: Date())
+        let dir = outBase.appendingPathComponent("\(d.title) \(stamp)")
+        launch(dir: dir, args: ["--disk", d.id, "--size", "\(d.size)", "--block", "\(d.blockSize)",
+                                "--image", makeImage ? "1" : "0", "--deep", deep ? "1" : "0"], asRoot: true)
+        jobDiskID = d.id
+    }
+
+    /// بحث أعمق في نسخة البطاقة المحفوظة — لا يحتاج البطاقة ولا كلمة مرور
+    func deepRescan() {
+        guard let img = result?.imagePath, let base = jobDir else { return }
+        let dir = base.deletingLastPathComponent().appendingPathComponent(base.lastPathComponent + " بحث عميق")
+        launch(dir: dir, args: ["--source", img, "--image", "0", "--deep", "1"], asRoot: false)
+    }
+
+    func launch(dir: URL, args: [String], asRoot: Bool) {
+        do { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) } catch {
+            fail("perm", "تعذّر إنشاء مجلد الحفظ: \(error.localizedDescription)"); return
+        }
+        let exe = Bundle.main.executablePath ?? CommandLine.arguments[0]
+        let photorec = Bundle.main.resourceURL!.appendingPathComponent("bin/photorec").path
+        let all = ["--engine", "--out", dir.path, "--uid", "\(getuid())", "--gid", "\(getgid())", "--photorec", photorec] + args
+        let statusURL = dir.appendingPathComponent(Names.status)
+        try? FileManager.default.removeItem(at: statusURL)
+        jobDir = dir
+        UserDefaults.standard.set(dir.path, forKey: "lastJob")
+        status = EngineStatus(); stale = false
+        if let i = args.firstIndex(of: "--source"), i + 1 < args.count { jobImage = args[i + 1] } else { jobImage = nil }
+        result = nil
+
+        let log = dir.appendingPathComponent(Names.engineLog).path
+        let cmd = ([exe] + all).map(shellQuote).joined(separator: " ")
+        if asRoot {
+            let script = """
+            #!/bin/bash
+            /usr/bin/xattr -dr com.apple.quarantine \(shellQuote(Bundle.main.bundlePath)) 2>/dev/null
+            nohup \(cmd) > \(shellQuote(log)) 2>&1 < /dev/null &
+            exit 0
+            """
+            let sh = dir.appendingPathComponent(".run.sh")
+            try? script.write(to: sh, atomically: true, encoding: .utf8)
+            let prompt = "يحتاج «استرجاع» إذنك لقراءة بطاقة الذاكرة مباشرة. البطاقة تُقرأ فقط ولا يُكتب عليها أي شيء."
+            let src = "do shell script \"/bin/bash \" & quoted form of \"\(sh.path.replacingOccurrences(of: "\"", with: "\\\""))\" with prompt \"\(prompt)\" with administrator privileges"
+            var err: NSDictionary?
+            NSAppleScript(source: src)?.executeAndReturnError(&err)
+            if let err {
+                let code = err[NSAppleScript.errorNumber] as? Int ?? 0
+                screen = .home
+                notice = code == -128 ? "أُلغي الطلب — البدء يحتاج كلمة مرور الماك." : "تعذّر البدء: \(err[NSAppleScript.errorMessage] ?? "")"
+                return
+            }
+        } else {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: exe)
+            p.arguments = all
+            FileManager.default.createFile(atPath: log, contents: nil)
+            if let h = FileHandle(forWritingAtPath: log) { p.standardError = h; p.standardOutput = h }
+            do { try p.run() } catch { fail("engine", "تعذّر تشغيل البحث: \(error.localizedDescription)"); return }
+        }
+        screen = .running
+        startPolling()
+    }
+
+    func resumeIfRunning() {
+        guard let path = UserDefaults.standard.string(forKey: "lastJob") else { return }
+        let dir = URL(fileURLWithPath: path)
+        guard let s = StatusFile.read(dir.appendingPathComponent(Names.status)) else { return }
+        jobDir = dir
+        if !s.done && Date().timeIntervalSince1970 - s.updated < 30 {
+            status = s; screen = .running; startPolling()
+        } else if s.done, let d = try? Data(contentsOf: dir.appendingPathComponent(Names.result)),
+                  let r = try? JSONDecoder().decode(OrganizeResult.self, from: d) {
+            _ = r // النتيجة السابقة متاحة عند الطلب، الشاشة الرئيسية تبقى للبداية
+        }
+    }
+
+    func startPolling() {
+        pollTimer?.invalidate()
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.poll() }
+        }
+    }
+
+    func poll() {
+        guard let dir = jobDir else { return }
+        guard let s = StatusFile.read(dir.appendingPathComponent(Names.status)) else {
+            // المحرك لم يكتب بعد؛ إن طال الانتظار فهناك مشكلة
+            if Date().timeIntervalSince(launchTime(dir)) > 25 {
+                fail("engine", "لم يبدأ المحرك. " + engineLogTail())
+            }
+            return
+        }
+        status = s
+        stale = !s.done && Date().timeIntervalSince1970 - s.updated > 45
+        if s.done {
+            pollTimer?.invalidate()
+            if let e = s.error, !s.stopped { fail(s.errorCode ?? "engine", e); return }
+            organize()
+        }
+    }
+
+    func launchTime(_ dir: URL) -> Date {
+        (try? dir.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? Date()
+    }
+
+    func engineLogTail() -> String {
+        guard let dir = jobDir, let s = try? String(contentsOf: dir.appendingPathComponent(Names.engineLog), encoding: .utf8) else { return "" }
+        return String(s.suffix(600))
+    }
+
+    func stop() {
+        guard let dir = jobDir else { return }
+        FileManager.default.createFile(atPath: dir.appendingPathComponent(Names.stop).path, contents: Data())
+    }
+
+    func organize() {
+        guard let dir = jobDir else { return }
+        screen = .organizing
+        organizeProgress = 0
+        let s = status
+        Task {
+            var r = await Organizer.organize(out: dir) { p, t in
+                Task { @MainActor in self.organizeProgress = p; self.organizeText = t }
+            }
+            r.imagePath = s.imagePath ?? (FileManager.default.fileExists(atPath: dir.appendingPathComponent(Names.image).path) ? dir.appendingPathComponent(Names.image).path : nil)
+            if r.imagePath == nil { r.imagePath = self.jobImage }
+            r.deep = self.jobImage != nil
+            r.stopped = s.stopped
+            r.bad = s.bad
+            if let d = try? JSONEncoder().encode(r) { try? d.write(to: dir.appendingPathComponent(Names.result)) }
+            self.result = r
+            self.screen = .results
+            NSApp.requestUserAttention(.informationalRequest)
+        }
+    }
+
+    func fail(_ code: String, _ text: String) {
+        pollTimer?.invalidate()
+        errorCode = code; errorText = text
+        screen = .failed
+    }
+
+    func openFolder() { if let d = jobDir { NSWorkspace.shared.open(d) } }
+
+    func deleteImage() {
+        guard let p = result?.imagePath else { return }
+        try? FileManager.default.trashItem(at: URL(fileURLWithPath: p), resultingItemURL: nil)
+        result?.imagePath = nil
+    }
+
+    func openFullDiskSettings() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
+    }
+
+    func diagnostics() -> String {
+        var t = "استرجاع \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "")\n"
+        t += "النظام: \(ProcessInfo.processInfo.operatingSystemVersionString)\n"
+        if let s = try? JSONEncoder().encode(status) { t += String(decoding: s, as: UTF8.self) + "\n" }
+        t += engineLogTail()
+        return t
+    }
+
+    func backHome() {
+        pollTimer?.invalidate()
+        screen = .home
+        refreshDisks()
+    }
+}

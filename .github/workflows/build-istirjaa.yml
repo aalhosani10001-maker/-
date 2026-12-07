@@ -1,0 +1,49 @@
+name: build-istirjaa
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["istirjaa/**", ".github/workflows/build-istirjaa.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Engine cache
+        uses: actions/cache@v4
+        with:
+          path: istirjaa/cache
+          key: photorec-v7.2-arm64-1
+      - name: Build
+        run: |
+          mkdir -p dist
+          bash istirjaa/ci/build.sh | tee dist/summary-istirjaa.txt
+          tail -1 dist/summary-istirjaa.txt | grep -q "^نجح"
+      - name: Real recovery test
+        run: |
+          bash istirjaa/ci/test.sh && echo "الاختبار نجح" >> dist/summary-istirjaa.txt || { echo "الاختبار فشل" >> dist/summary-istirjaa.txt; exit 1; }
+      - name: Push results to builds-istirjaa branch
+        if: always()
+        run: |
+          mkdir -p /tmp/res; cp dist/*.log dist/*.txt /tmp/res/ 2>/dev/null || true
+          cp /tmp/engine-*.log /tmp/res/ 2>/dev/null || true
+          cd /tmp/res && git init -q && git checkout -q -b builds-istirjaa
+          git -c user.name=ci -c user.email=ci@local add -A
+          git -c user.name=ci -c user.email=ci@local commit -qm "istirjaa ${{ github.run_id }}" || exit 0
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/builds-istirjaa
+      - name: Publish release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for Z in dist/Istirjaa-*.zip; do
+            TAG=$(basename "$Z" .zip)
+            gh release delete "$TAG" -y --cleanup-tag 2>/dev/null || true
+            gh release create "$TAG" "$Z" -t "$TAG" -n "$(cat dist/summary-istirjaa.txt)"
+          done

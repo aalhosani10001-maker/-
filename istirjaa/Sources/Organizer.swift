@@ -63,7 +63,8 @@ enum Organizer {
             }
 
             var date: Date?
-            var partial = false
+            // نسخة المحرك الأصلية لفيديو أُنقذ: تبقى احتياطاً مع الناقص
+            var partial = f.deletingPathExtension().lastPathComponent.hasSuffix("_alt")
             var isThumb = false
             if kind == "photo" {
                 let info = imageInfo(f)

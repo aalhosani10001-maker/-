@@ -102,6 +102,11 @@ final class Engine {
         if let err = scan(source: source) { return fail(err.0, err.1) }
         if stopRequested { return finishStopped() }
 
+        // إنقاذ الفيديوهات التي خلطها المحرك
+        st.stage = "finish"; st.progress = 0.5; save(force: true)
+        let fixed = VideoRescue.run(source: source, raw: out.appendingPathComponent(Names.raw), log: log)
+        log("فيديوهات أُنقذت: \(fixed)")
+
         // ٣) الإنهاء
         st.stage = "finish"; st.progress = 1; save(force: true)
         giveOwnership()

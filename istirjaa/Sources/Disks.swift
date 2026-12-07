@@ -31,14 +31,14 @@ enum Disks {
         for e in entries {
             guard let id = e["DeviceIdentifier"] as? String else { continue }
             guard let info = plist(["info", "-plist", id]) else { continue }
-            let internal = info["Internal"] as? Bool ?? true
+            let isInternal = info["Internal"] as? Bool ?? true
             let removable = (info["RemovableMedia"] as? Bool ?? false) || (info["Removable"] as? Bool ?? false)
             let proto = info["BusProtocol"] as? String ?? ""
             let isCard = proto.localizedCaseInsensitiveContains("secure digital") || proto == "SD"
                 || (info["MediaName"] as? String ?? "").localizedCaseInsensitiveContains("sd")
             let virtual = (info["VirtualOrPhysical"] as? String ?? "") == "Virtual"
             if virtual { continue }
-            if internal && !removable && !isCard { continue }
+            if isInternal && !removable && !isCard { continue }
             let size = (info["TotalSize"] as? NSNumber ?? info["Size"] as? NSNumber)?.int64Value ?? 0
             if size <= 0 { continue }
             var vols: [String] = []

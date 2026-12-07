@@ -37,7 +37,7 @@ struct HomeView: View {
                             Image(systemName: "folder.fill").foregroundColor(Theme.accent)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("مكان حفظ الملفات المسترجعة").foregroundColor(.white).font(.system(size: 13, weight: .semibold))
-                                Text(m.outBase.path).foregroundColor(Theme.dim).font(.system(size: 11)).lineLimit(1).truncationMode(.middle)
+                                Text("\u{2066}" + m.outBase.path + "\u{2069}").foregroundColor(Theme.dim).font(.system(size: 11)).lineLimit(1).truncationMode(.middle)
                                 Text("المساحة الفارغة: \(Fmt.size(m.freeSpace))").foregroundColor(Theme.dim).font(.system(size: 11))
                             }
                             Spacer()

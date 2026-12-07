@@ -75,8 +75,9 @@ final class Engine {
         if total <= 0, let a = try? FileManager.default.attributesOfItem(atPath: source),
            let s = a[.size] as? NSNumber { total = s.int64Value }
 
-        // تأكد من إمكانية القراءة قبل أي شيء
-        let probe = open(source, O_RDONLY)
+        let useAuthopen = opts["authopen"] == "1" && opts["disk"] != nil
+        // تأكد من إمكانية القراءة قبل أي شيء (بأداة النظام الرسمية لا نحتاج هذا الفحص)
+        let probe = useAuthopen ? open("/dev/null", O_RDONLY) : open(source, O_RDONLY)
         if probe < 0 {
             let e = errno
             if e == EPERM || e == EACCES {
@@ -90,7 +91,9 @@ final class Engine {
         if opts["image"] == "1" {
             let img = out.appendingPathComponent(Names.image)
             st.stage = "image"; st.imagePath = img.path; st.bytesTotal = total; save(force: true)
-            if let err = makeImage(from: source, to: img.path, total: total, block: blockSize) {
+            let err = useAuthopen ? makeImageAuthopen(device: source, to: img.path, total: total)
+                                  : makeImage(from: source, to: img.path, total: total, block: blockSize)
+            if let err {
                 return fail(err.0, err.1)
             }
             chown(img.path, uid, gid)
@@ -201,6 +204,64 @@ final class Engine {
         fsync(ofd)
         st.progress = 1; st.bytesDone = max(off, total); save(force: true)
         log("اكتمل النسخ: \(off) بايت، قطاعات تالفة: \(st.bad)")
+        return nil
+    }
+
+    /// قراءة البطاقة عبر أداة النظام الرسمية لفتح الأقراص (تطلب كلمة المرور بنفسها وتتجاوز منع الخصوصية)
+    func makeImageAuthopen(device: String, to dst: String, total: Int64) -> (String, String)? {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/libexec/authopen")
+        p.arguments = [device]
+        let outPipe = Pipe(), errPipe = Pipe()
+        p.standardOutput = outPipe; p.standardError = errPipe; p.standardInput = FileHandle.nullDevice
+        do { try p.run() } catch { return ("engine", "تعذّر تشغيل أداة فتح القرص: \(error.localizedDescription)") }
+        log("قراءة البطاقة بأداة النظام: \(device)")
+        let ofd = open(dst, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
+        guard ofd >= 0 else { p.terminate(); return ("space", "تعذّر إنشاء ملف النسخة (\(errno)).") }
+        defer { close(ofd) }
+        let rfd = outPipe.fileHandleForReading.fileDescriptor
+        let chunk = 4 << 20
+        let buf = UnsafeMutableRawPointer.allocate(byteCount: chunk, alignment: 4096)
+        defer { buf.deallocate() }
+        var off: Int64 = 0
+        let t0 = Date()
+        while true {
+            if stopRequested { p.terminate(); break }
+            let n = read(rfd, buf, chunk)
+            if n < 0 { if errno == EINTR { continue }; break }
+            if n == 0 { break }
+            var w = 0
+            while w < n {
+                let r = write(ofd, buf + w, n - w)
+                if r <= 0 { p.terminate(); return ("space", "امتلأت المساحة أثناء نسخ البطاقة.") }
+                w += r
+            }
+            off += Int64(n)
+            st.bytesDone = off
+            let el = Date().timeIntervalSince(t0)
+            st.rate = el > 0.5 ? Double(off) / el : 0
+            st.progress = total > 0 ? Double(off) / Double(total) : 0
+            save()
+        }
+        p.waitUntilExit()
+        let errText = String(decoding: errPipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        log("انتهت القراءة: \(off) من \(total) بايت، رمز \(p.terminationStatus) \(errText)")
+        if stopRequested { return nil }
+        if off == 0 {
+            if p.terminationStatus != 0 && errText.isEmpty {
+                return ("cancel", "أُلغي طلب الإذن أو رُفض — البدء يحتاج كلمة مرور الماك.")
+            }
+            return ("perm", "تعذّرت قراءة البطاقة: \(errText.isEmpty ? "رمز \(p.terminationStatus)" : errText)")
+        }
+        if total > 0 && off < total {
+            // توقفت القراءة قبل النهاية (غالباً جزء تالف): نكمل بما قُرئ
+            st.bad += Int((total - off) / 512)
+            ftruncate(ofd, off_t(total))
+            log("قراءة ناقصة — يكمل البحث بما قُرئ")
+        }
+        fsync(ofd)
+        st.progress = 1; st.bytesDone = max(off, total); save(force: true)
         return nil
     }
 

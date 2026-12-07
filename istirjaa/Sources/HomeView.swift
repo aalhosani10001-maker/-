@@ -44,8 +44,14 @@ struct HomeView: View {
                             SoftButton(title: "تغيير", icon: "folder.badge.gearshape") { m.chooseFolder() }
                         }
                         Divider().overlay(Color.white.opacity(0.08))
-                        OptionRow(isOn: $m.makeImage, title: "نسخة احتياطية كاملة من البطاقة أولاً (موصى به)",
-                                  detail: "يقرأ البطاقة مرة واحدة ويحفظ نسخة منها على الماك، ثم يبحث في النسخة. يحمي البطاقة لو كانت ضعيفة، ويسمح ببحث أعمق لاحقاً بدونها.")
+                        HStack(alignment: .top, spacing: 12) {
+                            Image(systemName: "externaldrive.badge.checkmark").foregroundColor(Theme.accent).font(.system(size: 18))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("نسخة كاملة من البطاقة أولاً").foregroundColor(.white).font(.system(size: 13, weight: .semibold))
+                                Text("يقرأ البطاقة مرة واحدة ويحفظ نسخة منها على الماك، ثم يبحث في النسخة. يحمي البطاقة لو كانت ضعيفة، ويسمح ببحث أعمق لاحقاً بدونها.")
+                                    .foregroundColor(Theme.dim).font(.system(size: 11)).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
                         OptionRow(isOn: $m.deep, title: "بحث عميق للصور المتقطعة",
                                   detail: "يحاول تركيب الصور المقسّمة على أجزاء متفرقة. أبطأ بكثير — استخدمه إذا كانت النتيجة الأولى ناقصة.")
                         if let w = m.spaceWarning { Banner(icon: "externaldrive.badge.exclamationmark", color: Theme.warn, text: w) }

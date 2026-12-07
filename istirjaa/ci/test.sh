@@ -8,7 +8,7 @@ RES="$(cd .. && pwd)/dist/test-results.txt"; : > "$RES"
 FAIL=0
 
 run_case() { # $1 نظام الملفات  $2 نسخة احتياطية 1/0
-  local FS="$1" IMG="$2" NAME="TCARD" ENG="${3:-$BIN}"
+  local FS="$1" IMG="$2" NAME="TCARD" ENG="${3:-$BIN}" EXTRA="${4:-}"
   local DMG="/tmp/card-$IMG.dmg" OUT="/tmp/out-$IMG"
   rm -rf "$DMG" "$OUT"
   hdiutil create -size 300m -fs "$FS" -volname $NAME -layout MBRSPUD -o "$DMG" > /dev/null
@@ -20,7 +20,7 @@ run_case() { # $1 نظام الملفات  $2 نسخة احتياطية 1/0
   local SIZE; SIZE=$(diskutil info -plist "$DISK" | plutil -extract TotalSize raw -o - - 2>/dev/null || echo 0)
   echo "== $FS image=$IMG disk=$DISK size=$SIZE" | tee -a "$RES"
   sudo "$ENG" --engine --disk "$DISK" --size "$SIZE" --block 512 --image "$IMG" --deep 0 \
-     --out "$OUT" --uid "$(id -u)" --gid "$(id -g)" --photorec "$PR" > "/tmp/engine-$IMG.log" 2>&1
+     --out "$OUT" --uid "$(id -u)" --gid "$(id -g)" --photorec "$PR" $EXTRA > "/tmp/engine-$IMG.log" 2>&1
   echo "engine rc=$?" >> "$RES"
   tail -5 "/tmp/engine-$IMG.log" >> "$RES"
   cat "$OUT/.status.json" >> "$RES"; echo >> "$RES"
@@ -56,4 +56,6 @@ run_case "MS-DOS FAT32" 1
 # الحالة الثانية تشغّل نسخة من المحرك خارج حزمة التطبيق، كما يفعل التطبيق على الماك
 mkdir -p /tmp/ebin && cp -f "$BIN" /tmp/ebin/engine && xattr -c /tmp/ebin/engine && chmod 755 /tmp/ebin/engine
 run_case "ExFAT" 0 /tmp/ebin/engine
+# الحالة الثالثة: القراءة عبر أداة النظام الرسمية لفتح الأقراص (الطريقة التي يستخدمها التطبيق الآن)
+run_case "ExFAT" 1 "$BIN" "--authopen 1"
 exit $FAIL

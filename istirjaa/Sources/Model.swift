@@ -61,14 +61,14 @@ final class AppModel: ObservableObject {
     /// النسخة الاحتياطية تُفعّل تلقائياً فقط إذا كانت المساحة تكفي لها وللملفات المسترجعة
     func adjustImageOption() {
         guard let d = selected else { return }
-        makeImage = freeSpace >= d.size * 2
+        makeImage = true
     }
 
     var spaceWarning: String? {
         guard let d = selected else { return nil }
         let free = freeSpace
         if makeImage && free < d.size * 2 {
-            return "المساحة الفارغة \(Fmt.size(free)) — النسخة الاحتياطية تحتاج \(Fmt.size(d.size)) إضافة لمساحة الملفات المسترجعة. ألغِ النسخة أو اختر مكاناً آخر."
+            return "المساحة الفارغة \(Fmt.size(free)) — النسخة الاحتياطية تحتاج \(Fmt.size(d.size)) إضافة لمساحة الملفات المسترجعة. اختر مكاناً فيه مساحة أكبر."
         }
         if !makeImage && free < d.size / 2 {
             return "المساحة الفارغة \(Fmt.size(free)) قد لا تكفي لكل الملفات المسترجعة."
@@ -101,8 +101,10 @@ final class AppModel: ObservableObject {
         }
         let stamp = Fmt.fileStamp.string(from: Date())
         let dir = outBase.appendingPathComponent("\(d.title) \(stamp)")
+        // القراءة عبر أداة النظام الرسمية لفتح الأقراص: تطلب كلمة المرور وتتجاوز منع الخصوصية، والنسخة الاحتياطية إلزامية
+        makeImage = true
         launch(dir: dir, args: ["--disk", d.id, "--size", "\(d.size)", "--block", "\(d.blockSize)",
-                                "--image", makeImage ? "1" : "0", "--deep", deep ? "1" : "0"], asRoot: true)
+                                "--image", "1", "--authopen", "1", "--deep", deep ? "1" : "0"], asRoot: false)
         jobDiskID = d.id
     }
 
@@ -215,7 +217,10 @@ final class AppModel: ObservableObject {
         stale = !s.done && Date().timeIntervalSince1970 - s.updated > 45
         if s.done {
             pollTimer?.invalidate()
-            if let e = s.error, !s.stopped { fail(s.errorCode ?? "engine", e); return }
+            if let e = s.error, !s.stopped {
+                if s.errorCode == "cancel" { screen = .home; notice = e; return }
+                fail(s.errorCode ?? "engine", e); return
+            }
             organize()
         }
     }
